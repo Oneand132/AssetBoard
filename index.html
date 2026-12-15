@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0B0E11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>资产看板</title>
+<style>
+  :root{
+    --bg:#0B0E11; --card:#181A20; --surface:#1E2329; --line:#2B3139;
+    --text:#EAECEF; --muted:#848E9C; --yellow:#F0B90B;
+    --green:#0ECB81; --red:#F6465D;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg); color:var(--text);
+    padding-bottom:calc(68px + env(safe-area-inset-bottom));
+  }
+  .topbar{
+    position:sticky;top:0;z-index:10;
+    background:var(--bg);
+    padding:calc(12px + env(safe-area-inset-top)) 16px 12px;
+    display:flex;align-items:center;justify-content:space-between;
+    border-bottom:1px solid var(--line);
+  }
+  .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:18px}
+  .logo-icon{
+    width:26px;height:26px;background:var(--yellow);border-radius:7px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .logo-icon svg{width:18px;height:18px}
+  .page{display:none;padding:14px 16px}
+  .page.active{display:block}
+  .page-title{font-size:20px;font-weight:700;margin-bottom:14px}
+
+  .coin-row{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:12px 0;border-bottom:1px solid var(--line);
+  }
+  .coin-left{display:flex;flex-direction:column;gap:3px}
+  .coin-symbol{font-weight:700;font-size:15px}
+  .coin-name{font-size:12px;color:var(--muted)}
+  .coin-right{text-align:right;display:flex;flex-direction:column;gap:3px}
+  .coin-price{font-size:15px;font-weight:500}
+  .coin-change{font-size:12px;font-weight:600}
+  .up{color:var(--green)} .down{color:var(--red)}
+
+  .total-card{
+    background:linear-gradient(135deg,#1E2329,#181A20);
+    border:1px solid var(--line);border-radius:14px;
+    padding:18px;margin-bottom:16px;
+  }
+  .total-label{font-size:12px;color:var(--muted);margin-bottom:6px}
+  .total-value{font-size:28px;font-weight:700;color:var(--yellow)}
+
+  .watch-item{
+    background:var(--surface);border:1px solid var(--line);
+    border-radius:12px;padding:12px;margin-bottom:10px;
+  }
+  .watch-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .chain-tag{
+    background:rgba(240,185,11,.15);color:var(--yellow);
+    font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;
+  }
+  .del-btn{background:none;border:none;color:var(--red);font-size:12px;cursor:pointer}
+  .watch-addr{font-family:monospace;font-size:12px;color:var(--muted);word-break:break-all;margin-bottom:8px}
+  .watch-label{font-size:14px;font-weight:600;margin-bottom:4px}
+  .watch-balance{font-size:15px;font-weight:700;color:var(--yellow)}
+  .watch-usd{font-size:12px;color:var(--muted);margin-left:8px}
+  .watch-actions{display:flex;gap:8px;margin-top:10px}
+  .btn{
+    flex:1;padding:9px;border-radius:8px;border:none;
+    font-size:13px;font-weight:600;cursor:pointer;
+    background:var(--yellow);color:#0B0E11;
+  }
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+
+  .form-group{margin-bottom:14px}
+  .form-label{font-size:12px;color:var(--muted);margin-bottom:6px;display:block}
+  .input,.select{
+    width:100%;background:var(--surface);border:1px solid var(--line);
+    border-radius:10px;padding:12px;color:var(--text);font-size:14px;outline:none;
+  }
+  .input:focus,.select:focus{border-color:var(--yellow)}
+  .chain-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{
+    padding:8px 14px;border-radius:8px;border:1px solid var(--line);
+    background:transparent;color:var(--muted);font-size:13px;cursor:pointer;
+  }
+  .chip.active{background:var(--yellow);color:#0B0E11;border-color:var(--yellow);font-weight:700}
+
+  .bottom-nav{
+    position:fixed;bottom:0;left:0;right:0;z-index:20;
+    background:var(--card);border-top:1px solid var(--line);
+    display:flex;padding:8px 0 calc(8px + env(safe-area-inset-bottom));
+  }
+  .nav-item{
+    flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+    background:none;border:none;color:var(--muted);font-size:11px;cursor:pointer;
+  }
+  .nav-item.active{color:var(--yellow)}
+  .nav-item svg{width:22px;height:22px;fill:currentColor}
+
+  .loading{text-align:center;padding:40px 0;color:var(--muted);font-size:13px}
+  .empty{text-align:center;padding:40px 0;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 108 108"><path fill="#0B0E11" d="M54 40l14 14-14 14-14-14zM54 22l7 7-7 7-7-7zM54 72l7 7-7 7-7-7zM36 54l7 7-7 7-7-7zM72 54l7 7-7 7-7-7z"/></svg>
+    </div>
+    <span>资产看板</span>
+  </div>
+</div>
+
+<div id="page-home" class="page active">
+  <div class="page-title">行情</div>
+  <div id="coinList" class="loading">加载中...</div>
+</div>
+
+<div id="page-watch" class="page">
+  <div class="total-card">
+    <div class="total-label">观察资产总估值（USD）</div>
+    <div class="total-value" id="totalUsd">$0.00</div>
+  </div>
+  <div id="watchList"></div>
+</div>
+
+<div id="page-add" class="page">
+  <div class="page-title">添加观察地址</div>
+  <div class="form-group">
+    <label class="form-label">选择链</label>
+    <div class="chain-chips" id="chainChips">
+      <button class="chip active" data-chain="evm">EVM</button>
+      <button class="chip" data-chain="btc">BTC</button>
+      <button class="chip" data-chain="tron">TRON</button>
+      <button class="chip" data-chain="sol">SOL</button>
+    </div>
+  </div>
+  <div class="form-group">
+    <label class="form-label">钱包地址</label>
+    <input id="addrInput" class="input" placeholder="0x... / bc1... / T... / 4..." autocomplete="off">
+  </div>
+  <div class="form-group">
+    <label class="form-label">备注（可选）</label>
+    <input id="labelInput" class="input" placeholder="例如：主钱包 / 冷钱包" autocomplete="off">
+  </div>
+  <button class="btn" style="width:100%;padding:14px" onclick="saveWatch()">保存到观察列表</button>
+</div>
+
+<div class="bottom-nav">
+  <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
+    <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+    <span>行情</span>
+  </button>
+  <button class="nav-item" data-tab="watch" onclick="switchTab('watch')">
+    <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+    <span>观察</span>
+  </button>
+  <button class="nav-item" data-tab="add" onclick="switchTab('add')">
+    <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+    <span>添加</span>
+  </button>
+</div>
+
+<script>
+function makeIcon(size){
+  const c=document.createElement('canvas'); c.width=c.height=size;
+  const x=c.getContext('2d');
+  x.fillStyle='#F0B90B'; x.fillRect(0,0,size,size);
+  x.fillStyle='#0B0E11';
+  const s=size/108;
+  const d=(cx,cy,r)=>{
+    x.beginPath();
+    x.moveTo(cx*s,(cy-r)*s); x.lineTo((cx+r)*s,cy*s);
+    x.lineTo(cx*s,(cy+r)*s); x.lineTo((cx-r)*s,cy*s);
+    x.closePath(); x.fill();
+  };
+  d(54,54,13); d(54,30,5); d(54,78,5); d(30,54,5); d(78,54,5);
+  return c.toDataURL('image/png');
+}
+const icon192 = makeIcon(192), icon512 = makeIcon(512);
+['icon','apple-touch-icon'].forEach(rel=>{
+  const l=document.createElement('link'); l.rel=rel; l.href=icon192; document.head.appendChild(l);
+});
+const manifest = {
+  name:'资产看板', short_name:'资产看板', start_url:'./', display:'standalone',
+  background_color:'#0B0E11', theme_color:'#F0B90B',
+  icons:[
+    {src:icon192,sizes:'192x192',type:'image/png'},
+    {src:icon512,sizes:'512x512',type:'image/png'}
+  ]
+};
+const mBlob = new Blob([JSON.stringify(manifest)],{type:'application/json'});
+const mLink = document.createElement('link');
+mLink.rel='manifest'; mLink.href=URL.createObjectURL(mBlob);
+document.head.appendChild(mLink);
+
+let selectedChain = 'evm';
+const CHAIN_ID = {evm:'ethereum', btc:'bitcoin', tron:'tron', sol:'solana'};
+const CHAIN_UNIT = {evm:'ETH', btc:'BTC', tron:'TRX', sol:'SOL'};
+let priceCache = {ethereum:0, bitcoin:0, tron:0, solana:0};
+
+function switchTab(tab){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+tab).classList.add('active');
+  document.querySelector(`.nav-item[data-tab="${tab}"]`).classList.add('active');
+  if(tab==='watch') renderWatch();
+}
+
+document.querySelectorAll('#chainChips .chip').forEach(c=>{
+  c.onclick = ()=>{
+    document.querySelectorAll('#chainChips .chip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    selectedChain = c.dataset.chain;
+  };
+});
+
+async function loadMarkets(){
+  const box = document.getElementById('coinList');
+  try{
+    const r = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=20&page=1&price_change_percentage=24h');
+    const arr = await r.json();
+    box.className='';
+    box.innerHTML = arr.map(c=>{
+      const chg = c.price_change_percentage_24h || 0;
+      const up = chg >= 0;
+      return `<div class="coin-row">
+        <div class="coin-left">
+          <div class="coin-symbol">${c.symbol.toUpperCase()}</div>
+          <div class="coin-name">${c.name}</div>
+        </div>
+        <div class="coin-right">
+          <div class="coin-price">$${c.current_price.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:6})}</div>
+          <div class="coin-change ${up?'up':'down'}">${up?'+':''}${chg.toFixed(2)}%</div>
+        </div>
+      </div>`;
+    }).join('');
+  }catch(e){
+    box.textContent = '行情加载失败，请检查网络';
+  }
+}
+
+async function loadPrices(){
+  try{
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=ethereum,bitcoin,tron,solana&vs_currencies=usd');
+    const d = await r.json();
+    priceCache = {
+      ethereum: d.ethereum?.usd || 0,
+      bitcoin: d.bitcoin?.usd || 0,
+      tron: d.tron?.usd || 0,
+      solana: d.solana?.usd || 0
+    };
+  }catch(e){}
+}
+
+function getWatch(){
+  try{ return JSON.parse(localStorage.getItem('watchlist')||'[]'); }catch(e){ return []; }
+}
+function setWatch(list){ localStorage.setItem('watchlist', JSON.stringify(list)); }
+
+function saveWatch(){
+  const addr = document.getElementById('addrInput').value.trim();
+  const label = document.getElementById('labelInput').value.trim();
+  if(!addr) return alert('请输入地址');
+  const list = getWatch();
+  list.unshift({chain:selectedChain, address:addr, label, balance:null, id:Date.now()});
+  setWatch(list);
+  document.getElementById('addrInput').value='';
+  document.getElementById('labelInput').value='';
+  switchTab('watch');
+}
+
+function delWatch(id){
+  setWatch(getWatch().filter(x=>x.id!==id));
+  renderWatch();
+}
+
+async function queryBalance(chain, addr){
+  try{
+    if(chain==='evm'){
+      const r = await fetch('https://eth.llamarpc.com',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_getBalance',params:[addr,'latest']})
+      }).then(x=>x.json());
+      return parseInt(r.result,16)/1e18;
+    }
+    if(chain==='btc'){
+      const d = await fetch(`https://mempool.space/api/address/${addr}`).then(x=>x.json());
+      return (d.chain_stats.funded_txo_sum - d.chain_stats.spent_txo_sum)/1e8;
+    }
+    if(chain==='tron'){
+      const d = await fetch(`https://api.trongrid.io/v1/accounts/${addr}`).then(x=>x.json());
+      const a = d.data?.[0];
+      return a ? (a.balance||0)/1e6 : 0;
+    }
+    if(chain==='sol'){
+      const r = await fetch('https://solana-rpc.publicnode.com',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({jsonrpc:'2.0',id:1,method:'getBalance',params:[addr]})
+      }).then(x=>x.json());
+      return (r.result?.value||0)/1e9;
+    }
+  }catch(e){ return null; }
+  return null;
+}
+
+async function refreshItem(id){
+  const list = getWatch();
+  const item = list.find(x=>x.id===id);
+  if(!item) return;
+  item.balance = '查询中...';
+  setWatch(list); renderWatch();
+  const bal = await queryBalance(item.chain, item.address);
+  item.balance = bal === null ? '查询失败' : bal;
+  setWatch(list); renderWatch();
+}
+
+function renderWatch(){
+  const list = getWatch();
+  const box = document.getElementById('watchList');
+  let totalUsd = 0;
+  if(!list.length){
+    box.innerHTML = '<div class="empty">还没有观察地址<br>点击下方「添加」</div>';
+    document.getElementById('totalUsd').textContent = '$0.00';
+    return;
+  }
+  box.innerHTML = list.map(item=>{
+    let balText = '';
+    let usd = 0;
+    if(typeof item.balance === 'number'){
+      const unit = CHAIN_UNIT[item.chain];
+      balText = `${item.balance.toFixed(6)} ${unit}`;
+      const price = priceCache[CHAIN_ID[item.chain]] || 0;
+      usd = item.balance * price;
+      totalUsd += usd;
+    } else if(item.balance){
+      balText = item.balance;
+    }
+    return `<div class="watch-item">
+      <div class="watch-top">
+        <span class="chain-tag">${item.chain.toUpperCase()}</span>
+        <button class="del-btn" onclick="delWatch(${item.id})">删除</button>
+      </div>
+      ${item.label?`<div class="watch-label">${item.label}</div>`:''}
+      <div class="watch-addr">${item.address}</div>
+      ${balText?`<div><span class="watch-balance">${balText}</span>${usd?`<span class="watch-usd">≈ $${usd.toFixed(2)}</span>`:''}</div>`:''}
+      <div class="watch-actions">
+        <button class="btn ghost" onclick="refreshItem(${item.id})">${item.balance===null?'查余额':'刷新余额'}</button>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('totalUsd').textContent = '$' + totalUsd.toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+
+(async ()=>{
+  loadMarkets();
+  await loadPrices();
+  renderWatch();
+})();
+</script>
+</body>
+</html>
